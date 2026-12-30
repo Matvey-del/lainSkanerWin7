@@ -13,3 +13,6 @@ This initial build does not yet implement silent/unattended installs, robust sig
 
 ## Requirements
 Windows 7 SP1 x64 and .NET Framework 4.8. The app is built by GitHub Actions on Windows Server 2022 and uploaded as a workflow artifact.
+
+
+Build workflow: `.github/workflows/build.yml` (push to main or manual dispatch).
