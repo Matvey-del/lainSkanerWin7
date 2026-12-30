@@ -3,26 +3,42 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - name: Build .NET Framework application
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build .NET Framework 4.8 x64
         shell: powershell
         run: |
-          $msbuild = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe"
-          if (!(Test-Path $msbuild)) { $msbuild = "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" }
-          & $msbuild NovaInstaller.csproj /p:Configuration=Release /p:Platform="Any CPU" /m
+          msbuild .\NovaInstaller.csproj /t:Rebuild /p:Configuration=Release /p:PlatformTarget=x64 /p:Prefer32Bit=false /p:OutputPath=bin\Release\ /m /v:minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Prepare release folder
+          if (!(Test-Path .\bin\Release\NovaInstaller.exe)) { throw "NovaInstaller.exe was not produced" }
+
+      - name: Prepare downloadable package
         shell: powershell
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item bin\Release\NovaInstaller.exe dist\NovaInstaller.exe
-          Copy-Item README.md dist\README.txt
-      - uses: actions/upload-artifact@v4
+          Copy-Item .\bin\Release\NovaInstaller.exe .\dist\NovaInstaller.exe
+          Copy-Item .\README.md .\dist\README.txt
+          Compress-Archive -Path .\dist\* -DestinationPath .\NovaInstaller-Win7-x64.zip -Force
+
+      - name: Upload EXE and ZIP
+        uses: actions/upload-artifact@v4
         with:
           name: NovaInstaller-Win7-x64
-          path: dist/*
+          path: |
+            dist/NovaInstaller.exe
+            dist/README.txt
+            NovaInstaller-Win7-x64.zip
           if-no-files-found: error
+          retention-days: 30
